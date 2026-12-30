@@ -1,0 +1,40 @@
+# Contoh 3: OOP Inheritance & Error Handling (try / catch / finally / throw)
+
+class Hewan
+    fn init(nama)
+        self.nama = nama
+    end
+
+    fn suara()
+        return "..."
+    end
+end
+
+class Kucing extends Hewan
+    fn init(nama)
+        self.nama = nama
+    end
+
+    fn suara()
+        return "Meong!"
+    end
+end
+
+k = new Kucing("Miko")
+print "${k.nama} berbunyi: ${k.suara()}"
+
+fn bagi(a, b)
+    if b == 0
+        throw "Tidak bisa membagi dengan nol!"
+    end
+    return a / b
+end
+
+try
+    print "10 / 2 = ${bagi(10, 2)}"
+    print "10 / 0 = ${bagi(10, 0)}"
+catch err
+    print "Tertangkap error: ${err}"
+finally
+    print "Blok finally selalu dijalankan."
+end

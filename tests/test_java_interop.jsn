@@ -1,0 +1,61 @@
+# Test interop Java JVM
+
+jimport java.util.ArrayList
+jimport java.util.Collections
+jimport java.util.HashMap as JMap
+jimport java.lang.StringBuilder
+jimport java.util.regex.Pattern
+
+fn assert_eq(label, actual, expected)
+    if actual != expected
+        throw "FAIL [${label}]: got '${actual}', expected '${expected}'"
+    end
+    print "PASS: ${label}"
+end
+
+# ArrayList & Collections.sort
+list = jnew ArrayList()
+list.add("c")
+list.add("a")
+list.add("b")
+Collections.sort(list)
+assert_eq("ArrayList.size", list.size(), 3)
+assert_eq("ArrayList.get(0)", list.get(0), "a")
+assert_eq("ArrayList.get(2)", list.get(2), "c")
+
+# HashMap with alias
+m = new JMap()
+m.put("key", 42)
+assert_eq("HashMap.get", m.get("key"), 42)
+assert_eq("HashMap.containsKey", m.containsKey("key"), true)
+
+# StringBuilder
+sb = jnew StringBuilder("Hi")
+sb.append(" ").append("JVM")
+assert_eq("StringBuilder.toString", sb.toString(), "Hi JVM")
+
+# Static fully-qualified calls without jimport
+assert_eq("Math.sqrt", java.lang.Math.sqrt(81), 9.0)
+assert_eq("Integer.parseInt", java.lang.Integer.parseInt("123"), 123)
+assert_eq("Math.PI > 3", java.lang.Math.PI > 3.0, true)
+
+# Regex via java.util.regex.Pattern
+p = Pattern.compile("\\d+")
+matcher = p.matcher("abc 42 xyz")
+assert_eq("Pattern.find", matcher.find(), true)
+assert_eq("Matcher.group", matcher.group(), "42")
+
+# Java arrays & jcall/jstatic/jtype
+arr = jarray("int", 10, 20, 30)
+assert_eq("jarray length", arr.length, 3)
+assert_eq("jarray[1]", arr[1], 20)
+assert_eq("jstatic", jstatic("java.lang.Math", "max", 10, 25), 25)
+assert_eq("jcall", jcall(sb, "length"), 6)
+assert_eq("jtype", jtype(sb), "java.lang.StringBuilder")
+
+# `use java.util.UUID` convenience import
+use java.util.UUID
+u = UUID.randomUUID()
+assert_eq("UUID len", len(u.toString()), 36)
+
+print "SEMUA TEST JAVA INTEROP LULUS!"

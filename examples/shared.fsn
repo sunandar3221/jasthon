@@ -1,0 +1,18 @@
+# Contoh 4: Kode FasthonJIT murni yang berjalan IDENTIK di FasthonJIT maupun Jasthon!
+use math
+
+fn faktorial(n)
+    if n <= 1
+        return 1
+    end
+    return n * faktorial(n - 1)
+end
+
+print "Faktorial 6 = ${faktorial(6)}"
+print "Akar 81 = ${math.sqrt(81)}"
+
+total = 0
+for i = 1, 10 do
+    total += i
+end
+print "Jumlah 1..10 = ${total}"

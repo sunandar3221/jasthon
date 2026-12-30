@@ -1,0 +1,29 @@
+# Contoh 1: Hello World & Sintaks Baru Jasthon
+
+nama = "Dunia JVM"
+print "Halo dari Jasthon, ${nama}!"
+
+# Arrow lambda & Pipe operator
+kuadrat = x => x * x
+tambah_sepuluh = x => x + 10
+
+hasil = 5 |> kuadrat |> tambah_sepuluh
+print "5 |> kuadrat |> tambah_sepuluh = ${hasil}"
+
+# Class OOP sederhana
+class Pengguna
+    aktif = true
+
+    fn init(nama, peran)
+        self.nama = nama
+        self.peran = peran
+    end
+
+    fn sapa()
+        return "Halo, saya ${self.nama} (${self.peran})"
+    end
+end
+
+u = new Pengguna("Budi", "Developer")
+print u.sapa()
+print "Status aktif: ${u.aktif}"

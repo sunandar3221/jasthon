@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [ ! -f "$ROOT/build/jasthon.jar" ]; then
+    "$ROOT/build.sh" >/dev/null
+fi
+exec java -jar "$ROOT/build/jasthon.jar" "$@"

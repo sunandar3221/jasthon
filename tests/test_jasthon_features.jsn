@@ -1,0 +1,69 @@
+# Test semua sintaks baru Jasthon
+
+fn assert_eq(label, actual, expected)
+    if actual != expected
+        throw "FAIL [${label}]: got '${actual}', expected '${expected}'"
+    end
+    print "PASS: ${label}"
+end
+
+# 1. Arrow lambdas
+double = x => x * 2
+add = (a, b) => a + b
+greet = () => "halo"
+assert_eq("arrow single", double(7), 14)
+assert_eq("arrow multi", add(10, 25), 35)
+assert_eq("arrow zero", greet(), "halo")
+
+# 2. Pipe operator
+inc = x => x + 1
+assert_eq("pipe chain", 3 |> double |> inc, 7)
+assert_eq("pipe with args", 10 |> add(5) |> double, 30)
+
+# 3. Classes & inheritance
+class Animal
+    legs = 4
+    fn init(name)
+        self.name = name
+    end
+    fn speak()
+        return "${self.name} makes sound"
+    end
+end
+
+class Dog extends Animal
+    fn init(name)
+        self.name = name
+    end
+    fn speak()
+        return "${self.name} says Woof!"
+    end
+end
+
+d = new Dog("Rex")
+assert_eq("class field default", d.legs, 4)
+assert_eq("class method override", d.speak(), "Rex says Woof!")
+
+# 4. Try / Catch / Finally / Throw
+log = []
+try
+    push(log, "try")
+    throw "boom"
+    push(log, "unreachable")
+catch e
+    push(log, "catch:" + str(e))
+finally
+    push(log, "finally")
+end
+assert_eq("try/catch/finally", log, ["try", "catch:boom", "finally"])
+
+# 5. Catch Java exception inside Jasthon!
+caught_java = false
+try
+    jstatic("java.lang.Integer", "parseInt", "bukan_angka")
+catch e
+    caught_java = true
+end
+assert_eq("catch java exception", caught_java, true)
+
+print "SEMUA TEST SINTAKS BARU JASTHON LULUS!"

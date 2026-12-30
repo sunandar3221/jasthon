@@ -1,0 +1,32 @@
+# Contoh 2: Memanggil Library Java langsung dari Jasthon!
+
+jimport java.util.ArrayList
+jimport java.util.Collections
+jimport java.util.HashMap as JMap
+jimport java.lang.StringBuilder
+
+# List Java asli (ArrayList)
+buah = jnew ArrayList()
+buah.add("Mangga")
+buah.add("Apel")
+buah.add("Jeruk")
+Collections.sort(buah)
+print "Buah terurut: ${buah}"
+print "Jumlah buah: ${buah.size()}"
+
+# Map Java asli dengan alias
+skor = new JMap()
+skor.put("Budi", 95)
+skor.put("Siti", 98)
+print "Skor Siti: ${skor.get('Siti')}"
+
+# StringBuilder Java
+sb = jnew StringBuilder("Jasthon")
+sb.append(" + JVM")
+sb.append(" = Keren!")
+print sb.toString()
+
+# Pemanggilan static Java tanpa jimport
+akar = java.lang.Math.sqrt(144)
+print "java.lang.Math.sqrt(144) = ${akar}"
+print "Tahun sekarang: ${java.time.LocalDate.now().getYear()}"
