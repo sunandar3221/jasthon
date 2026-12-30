@@ -62,7 +62,17 @@ $JASTHON convert "$TMP/shared.jsn" --to fasthon -o "$TMP/shared_rt.fsn"
 $JASTHON check "$TMP/shared_rt.fsn"
 $JASTHON "$TMP/shared_rt.fsn"
 
-echo "=== 11. Original FasthonJIT Tests (if present) ==="
+echo "=== 11. Bidirectional Converter: Java -> Jasthon -> Run ==="
+$JASTHON convert "$ROOT/examples/SampleJava.java" --to jasthon -o "$TMP/sample.jsn"
+$JASTHON check "$TMP/sample.jsn"
+$JASTHON "$TMP/sample.jsn"
+
+echo "=== 12. Bidirectional Converter: Jasthon -> Java -> javac -> Run ==="
+$JASTHON convert "$ROOT/examples/java_interop.jsn" --to java -o "$TMP/JavaInteropDemo.java"
+javac "$TMP/JavaInteropDemo.java"
+java -cp "$TMP" JavaInteropDemo
+
+echo "=== 13. Original FasthonJIT Tests (if present) ==="
 if [ -d "/home/antigravity/fasthonjit/tests" ]; then
     for f in test_all_features.fsn test_v2_features.fsn test_bugs_and_syntax.fsn test_user_case.fsn test_single_line_fn.fsn; do
         echo "  -> Running fasthonjit/tests/$f"

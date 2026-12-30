@@ -12,9 +12,9 @@ public final class Repl {
     public static void start() {
         Interpreter interpreter = new Interpreter();
         BufferedReader reader = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
-        System.out.println("Jasthon v1.0.0 — JVM-based FasthonJIT with Java Interop");
+        System.out.println("Jasthon v1.2.0 — JVM-based FasthonJIT with Java Interop");
         System.out.println("JVM: " + System.getProperty("java.version") + " (" + System.getProperty("java.vm.name") + ")");
-        System.out.println("Ketik 'exit' untuk keluar, ':to-fsn <kode>' atau ':to-jsn <kode>' untuk konversi cepat.");
+        System.out.println("Ketik 'exit' untuk keluar, ':to-fsn', ':to-jsn', ':to-java', atau ':from-java <kode>'.");
 
         StringBuilder buffer = new StringBuilder();
         while (true) {
@@ -34,6 +34,14 @@ public final class Repl {
                     }
                     if (trimmed.startsWith(":to-jsn ")) {
                         System.out.println(Converter.convert(trimmed.substring(8), Converter.Target.JASTHON));
+                        continue;
+                    }
+                    if (trimmed.startsWith(":to-java ")) {
+                        System.out.println(JavaConverter.convert(trimmed.substring(9), "Main"));
+                        continue;
+                    }
+                    if (trimmed.startsWith(":from-java ")) {
+                        System.out.println(JavaToJasthon.convert(trimmed.substring(11)));
                         continue;
                     }
                 }

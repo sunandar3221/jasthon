@@ -9,7 +9,7 @@ import java.nio.file.Path;
 import java.util.*;
 
 public final class Main {
-    private static final String VERSION = "1.0.0";
+    private static final String VERSION = "1.2.0";
 
     private Main() {}
 
@@ -64,7 +64,7 @@ public final class Main {
     private static void handleConvert(String[] args) {
         String inputFile = null;
         String outputFile = null;
-        Converter.Target target = null;
+        String target = null; // "fasthon", "jasthon", "java"
 
         for (int i = 0; i < args.length; i++) {
             switch (args[i]) {
@@ -75,17 +75,20 @@ public final class Main {
                     if (i + 1 < args.length) {
                         String t = args[++i].toLowerCase();
                         if (t.equals("fasthon") || t.equals("fsn") || t.equals("fasthonjit")) {
-                            target = Converter.Target.FASTHON;
+                            target = "fasthon";
                         } else if (t.equals("jasthon") || t.equals("jsn") || t.equals("jas")) {
-                            target = Converter.Target.JASTHON;
+                            target = "jasthon";
+                        } else if (t.equals("java")) {
+                            target = "java";
                         } else {
-                            System.err.println("Target tidak dikenal: " + t + " (gunakan 'fasthon' atau 'jasthon')");
+                            System.err.println("Target tidak dikenal: " + t + " (gunakan 'fasthon', 'jasthon', atau 'java')");
                             System.exit(1);
                         }
                     }
                 }
-                case "--to-fasthon" -> target = Converter.Target.FASTHON;
-                case "--to-jasthon" -> target = Converter.Target.JASTHON;
+                case "--to-fasthon" -> target = "fasthon";
+                case "--to-jasthon" -> target = "jasthon";
+                case "--to-java" -> target = "java";
                 default -> {
                     if (inputFile == null) inputFile = args[i];
                 }
@@ -93,29 +96,55 @@ public final class Main {
         }
 
         if (inputFile == null) {
-            System.err.println("Penggunaan: jasthon convert <file> [--to fasthon|jasthon] [-o output]");
+            System.err.println("Penggunaan: jasthon convert <file> [--to fasthon|jasthon|java] [-o output]");
             System.exit(1);
         }
 
         // Auto-detect target from extension if not explicitly provided
         if (target == null) {
             if (outputFile != null) {
-                if (outputFile.endsWith(".fsn") || outputFile.endsWith(".eas")) target = Converter.Target.FASTHON;
-                else target = Converter.Target.JASTHON;
-            } else if (inputFile.endsWith(".fsn") || inputFile.endsWith(".eas")) {
-                target = Converter.Target.JASTHON;
+                if (outputFile.endsWith(".fsn") || outputFile.endsWith(".eas")) target = "fasthon";
+                else if (outputFile.endsWith(".java")) target = "java";
+                else target = "jasthon";
+            } else if (inputFile.endsWith(".fsn") || inputFile.endsWith(".eas") || inputFile.endsWith(".java")) {
+                target = "jasthon";
             } else {
-                target = Converter.Target.FASTHON;
+                target = "fasthon";
             }
         }
 
         try {
             String src = Files.readString(Path.of(inputFile), StandardCharsets.UTF_8);
-            String converted = Converter.convert(src, target);
+            String converted;
+            String targetLabel;
+
+            if (inputFile.endsWith(".java") && target.equals("jasthon")) {
+                converted = JavaToJasthon.convert(src);
+                targetLabel = "Jasthon (dari Java)";
+            } else if (inputFile.endsWith(".java") && target.equals("fasthon")) {
+                String asJasthon = JavaToJasthon.convert(src);
+                converted = Converter.convert(asJasthon, Converter.Target.FASTHON);
+                targetLabel = "FasthonJIT (dari Java)";
+            } else if (target.equals("java")) {
+                String clsName = "Main";
+                if (outputFile != null) {
+                    String base = Path.of(outputFile).getFileName().toString();
+                    if (base.endsWith(".java")) clsName = base.substring(0, base.length() - 5);
+                }
+                converted = JavaConverter.convert(src, clsName);
+                targetLabel = "Java";
+            } else if (target.equals("fasthon")) {
+                converted = Converter.convert(src, Converter.Target.FASTHON);
+                targetLabel = "FasthonJIT";
+            } else {
+                converted = Converter.convert(src, Converter.Target.JASTHON);
+                targetLabel = "Jasthon";
+            }
+
             if (outputFile != null) {
                 Files.writeString(Path.of(outputFile), converted, StandardCharsets.UTF_8);
                 System.out.println("Berhasil mengonversi '" + inputFile + "' -> '" + outputFile
-                    + "' (target: " + (target == Converter.Target.FASTHON ? "FasthonJIT" : "Jasthon") + ")");
+                    + "' (target: " + targetLabel + ")");
             } else {
                 System.out.print(converted);
             }
@@ -215,8 +244,8 @@ public final class Main {
               jasthon <file.jsn|.fsn|.eas>    Jalankan skrip Jasthon atau FasthonJIT
               jasthon -e "<kode>"             Evaluasi kode langsung dari CLI
               jasthon check <file>            Validasi sintaks tanpa eksekusi
-              jasthon convert <file> [opsi]   Konversi dua arah Jasthon <-> FasthonJIT
-                --to fasthon | jasthon        Target bahasa hasil konversi
+              jasthon convert <file> [opsi]   Konversi Jasthon <-> FasthonJIT <-> Java
+                --to fasthon | jasthon | java Target bahasa hasil konversi
                 -o, --output <file>           Tulis hasil ke berkas output
               jasthon --version               Tampilkan versi Jasthon & JVM
               jasthon --help                  Tampilkan bantuan ini
@@ -226,6 +255,8 @@ public final class Main {
               jasthon examples/shared.fsn
               jasthon convert app.jsn --to fasthon -o app.fsn
               jasthon convert app.fsn --to jasthon -o app.jsn
+              jasthon convert app.jsn --to java -o App.java
+              jasthon convert App.java --to jasthon -o app.jsn
             """.formatted(VERSION));
     }
 }

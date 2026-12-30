@@ -4,7 +4,9 @@
 - **Sintaks super mudah dibaca & ramah pemula** (tanpa kurung kurawal `{}` / titik koma `;` wajib)
 - **Aturan variabel tegas**: **WAJIB pakai `${variabel}`** di dalam string (sintaks warisan `$variabel` tanpa kurung kurawal dilarang dan akan menampilkan pesan error jelas!)
 - **Interop Library Java penuh** (panggil `ArrayList`, `HashMap`, `BigDecimal`, `LocalDate`, `Base64`, `MessageDigest`, `Pattern`, `Files`, dll. langsung!)
-- **Konverter dua arah** (**Jasthon ↔ FasthonJIT**) sehingga kode bisa diubah bolak-balik dengan mudah
+- **Konverter 3 arah** (**Jasthon ↔ FasthonJIT ↔ Java**) sehingga kode bisa diubah bolak-balik dengan library tetap terjaga
+
+> **Baru belajar coding?** Baca panduan lengkap & super ramah pemula di **[DOKUMENTASI.md](DOKUMENTASI.md)**!
 
 Proyek ini dilisensikan di bawah **Mozilla Public License 2.0 (MPL-2.0)** — sama seperti FasthonJIT.
 
