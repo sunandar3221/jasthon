@@ -20,12 +20,41 @@ $Url = if ($Version -eq "latest") {
 }
 
 $TmpZip = Join-Path $env:TEMP $ArchiveName
-Write-Host "Mengunduh $Url ..."
-Invoke-WebRequest -Uri $Url -OutFile $TmpZip -UseBasicParsing
-
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
-Expand-Archive -Path $TmpZip -DestinationPath $InstallDir -Force
-Remove-Item $TmpZip -Force
+
+$Downloaded = $false
+try {
+    Write-Host "Mengunduh $Url ..."
+    Invoke-WebRequest -Uri $Url -OutFile $TmpZip -UseBasicParsing
+    Expand-Archive -Path $TmpZip -DestinationPath $InstallDir -Force
+    Remove-Item $TmpZip -Force
+    $Downloaded = $true
+} catch {
+    Write-Host "Release asset belum tersedia (mungkin masih proses build di GitHub Actions)." -ForegroundColor Yellow
+}
+
+if (-not $Downloaded) {
+    if (-not (Get-Command javac -ErrorAction SilentlyContinue) -or -not (Get-Command jar -ErrorAction SilentlyContinue)) {
+        Write-Host "ERROR: Gagal mengunduh release (404) dan 'javac'/'jar' tidak ditemukan untuk build dari source." -ForegroundColor Red
+        Write-Host "Tunggu beberapa menit hingga build selesai di: https://github.com/$Repo/releases"
+        exit 1
+    }
+    Write-Host "Membangun Jasthon langsung dari source code ($Repo) ..." -ForegroundColor Cyan
+    $SrcZip = Join-Path $env:TEMP "jasthon-src.zip"
+    $SrcDir = Join-Path $env:TEMP "jasthon-src"
+    $SrcRefUrl = if ($Version -eq "latest") { "https://github.com/$Repo/archive/refs/heads/main.zip" } else { "https://github.com/$Repo/archive/refs/tags/$Version.zip" }
+    Invoke-WebRequest -Uri $SrcRefUrl -OutFile $SrcZip -UseBasicParsing
+    if (Test-Path $SrcDir) { Remove-Item $SrcDir -Recurse -Force }
+    Expand-Archive -Path $SrcZip -DestinationPath $SrcDir -Force
+    $RootDir = (Get-ChildItem -Directory $SrcDir | Select-Object -First 1).FullName
+    $ClassesDir = Join-Path $RootDir "build\classes"
+    New-Item -ItemType Directory -Force -Path $ClassesDir | Out-Null
+    $Sources = Get-ChildItem -Recurse -Filter *.java (Join-Path $RootDir "src\main\java") | ForEach-Object { $_.FullName }
+    & javac --release 21 -encoding UTF-8 -d $ClassesDir $Sources
+    & jar cfe (Join-Path $InstallDir "jasthon.jar") dev.jasthon.Main -C $ClassesDir .
+    Remove-Item $SrcZip -Force
+    Remove-Item $SrcDir -Recurse -Force
+}
 
 # Update jasthon.bat to point directly at installed jasthon.jar
 $BatContent = "@echo off`r`njava -jar `"$InstallDir\jasthon.jar`" %*`r`n"

@@ -55,12 +55,36 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
 echo "Mengunduh ${URL} ..."
-curl -fSL "$URL" -o "$TMP/$ARCHIVE"
-
 mkdir -p "$INSTALL_LIB" "$INSTALL_BIN"
-tar -xzf "$TMP/$ARCHIVE" -C "$TMP"
 
-cp "$TMP/jasthon.jar" "$INSTALL_LIB/jasthon.jar"
+if curl -fSL "$URL" -o "$TMP/$ARCHIVE" 2>/dev/null; then
+    tar -xzf "$TMP/$ARCHIVE" -C "$TMP"
+    cp "$TMP/jasthon.jar" "$INSTALL_LIB/jasthon.jar"
+else
+    echo "Release asset belum tersedia (mungkin masih proses build di GitHub Actions)."
+    if ! command -v javac >/dev/null 2>&1 || ! command -v jar >/dev/null 2>&1; then
+        echo "ERROR: Gagal mengunduh release (404) dan 'javac'/'jar' tidak ditemukan untuk build dari source."
+        echo "Silakan tunggu beberapa menit hingga GitHub Release selesai di:"
+        echo "  https://github.com/${REPO}/releases"
+        echo "Atau pasang JDK 21 (bukan hanya JRE) agar installer bisa build otomatis."
+        exit 1
+    fi
+    echo "Membangun Jasthon langsung dari source code (${REPO}) ..."
+    SRC_REF="${VERSION}"
+    if [ "$SRC_REF" = "latest" ]; then
+        SRC_REF="main"
+    fi
+    SRC_URL="https://github.com/${REPO}/archive/refs/heads/main.tar.gz"
+    if [ "$SRC_REF" != "main" ]; then
+        SRC_URL="https://github.com/${REPO}/archive/refs/tags/${SRC_REF}.tar.gz"
+    fi
+    curl -fSL "$SRC_URL" -o "$TMP/src.tar.gz"
+    mkdir -p "$TMP/src"
+    tar -xzf "$TMP/src.tar.gz" -C "$TMP/src" --strip-components=1
+    bash "$TMP/src/build.sh"
+    cp "$TMP/src/build/jasthon.jar" "$INSTALL_LIB/jasthon.jar"
+fi
+
 cat > "$INSTALL_BIN/jasthon" <<EOF
 #!/usr/bin/env bash
 exec java -jar "${INSTALL_LIB}/jasthon.jar" "\$@"
