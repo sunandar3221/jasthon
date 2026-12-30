@@ -61,7 +61,11 @@ public final class JavaConverter {
                 if (u.moduleName().contains(".")) {
                     imports.add(u.moduleName());
                     if (!u.moduleName().endsWith(".*")) {
-                        javaClassSimpleNames.add(u.moduleName().substring(u.moduleName().lastIndexOf('.') + 1));
+                        String realSimple = u.moduleName().substring(u.moduleName().lastIndexOf('.') + 1);
+                        javaClassSimpleNames.add(realSimple);
+                        if (u.alias() != null && !u.alias().isEmpty()) {
+                            javaAliases.put(u.alias(), realSimple);
+                        }
                     }
                 }
                 // Built-in modules (math, time, str, io, os, sys, json) are mapped inline

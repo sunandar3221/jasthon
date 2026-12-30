@@ -1,9 +1,15 @@
 $ErrorActionPreference = "Stop"
 
+# Ensure TLS 1.2+ on Windows PowerShell 5.1
+try {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+} catch {}
+
 $Repo = "sunandar3221/jasthon"
 $Version = if ($env:JASTHON_VERSION) { $env:JASTHON_VERSION } else { "latest" }
 $InstallDir = "$env:LOCALAPPDATA\Jasthon"
 $ArchiveName = "jasthon-windows-x64.zip"
+$Headers = @{ "User-Agent" = "JasthonInstaller/1.2" }
 
 Write-Host "=== Jasthon Installer (Windows) ===" -ForegroundColor Cyan
 
@@ -13,37 +19,54 @@ if (-not (Get-Command java -ErrorAction SilentlyContinue)) {
     exit 1
 }
 
-$Url = if ($Version -eq "latest") {
-    "https://github.com/$Repo/releases/latest/download/$ArchiveName"
+$BaseUrl = if ($Version -eq "latest") {
+    "https://github.com/$Repo/releases/latest/download"
 } else {
-    "https://github.com/$Repo/releases/download/$Version/$ArchiveName"
+    "https://github.com/$Repo/releases/download/$Version"
 }
+$ArchiveUrl = "$BaseUrl/$ArchiveName"
+$JarUrl = "$BaseUrl/jasthon.jar"
 
 $TmpZip = Join-Path $env:TEMP $ArchiveName
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
 
 $Downloaded = $false
 try {
-    Write-Host "Mengunduh $Url ..."
-    Invoke-WebRequest -Uri $Url -OutFile $TmpZip -UseBasicParsing
+    Write-Host "Mengunduh $ArchiveUrl ..."
+    Invoke-WebRequest -Uri $ArchiveUrl -OutFile $TmpZip -Headers $Headers -UseBasicParsing
     Expand-Archive -Path $TmpZip -DestinationPath $InstallDir -Force
-    Remove-Item $TmpZip -Force
-    $Downloaded = $true
+    Remove-Item $TmpZip -Force -ErrorAction SilentlyContinue
+    if (Test-Path (Join-Path $InstallDir "jasthon.jar")) {
+        $Downloaded = $true
+    }
 } catch {
-    Write-Host "Release asset belum tersedia (mungkin masih proses build di GitHub Actions)." -ForegroundColor Yellow
+    Write-Host "Gagal mengunduh ZIP release: $($_.Exception.Message)" -ForegroundColor Yellow
+}
+
+if (-not $Downloaded) {
+    try {
+        Write-Host "Mencoba unduh langsung jasthon.jar dari $JarUrl ..."
+        $DestJar = Join-Path $InstallDir "jasthon.jar"
+        Invoke-WebRequest -Uri $JarUrl -OutFile $DestJar -Headers $Headers -UseBasicParsing
+        if ((Get-Item $DestJar).Length -gt 0) {
+            $Downloaded = $true
+        }
+    } catch {
+        Write-Host "Gagal mengunduh jasthon.jar: $($_.Exception.Message)" -ForegroundColor Yellow
+    }
 }
 
 if (-not $Downloaded) {
     if (-not (Get-Command javac -ErrorAction SilentlyContinue) -or -not (Get-Command jar -ErrorAction SilentlyContinue)) {
-        Write-Host "ERROR: Gagal mengunduh release (404) dan 'javac'/'jar' tidak ditemukan untuk build dari source." -ForegroundColor Red
-        Write-Host "Tunggu beberapa menit hingga build selesai di: https://github.com/$Repo/releases"
+        Write-Host "ERROR: Gagal mengunduh release dan 'javac'/'jar' tidak ditemukan untuk build dari source." -ForegroundColor Red
+        Write-Host "Cek halaman release di: https://github.com/$Repo/releases"
         exit 1
     }
     Write-Host "Membangun Jasthon langsung dari source code ($Repo) ..." -ForegroundColor Cyan
     $SrcZip = Join-Path $env:TEMP "jasthon-src.zip"
     $SrcDir = Join-Path $env:TEMP "jasthon-src"
     $SrcRefUrl = if ($Version -eq "latest") { "https://github.com/$Repo/archive/refs/heads/main.zip" } else { "https://github.com/$Repo/archive/refs/tags/$Version.zip" }
-    Invoke-WebRequest -Uri $SrcRefUrl -OutFile $SrcZip -UseBasicParsing
+    Invoke-WebRequest -Uri $SrcRefUrl -OutFile $SrcZip -Headers $Headers -UseBasicParsing
     if (Test-Path $SrcDir) { Remove-Item $SrcDir -Recurse -Force }
     Expand-Archive -Path $SrcZip -DestinationPath $SrcDir -Force
     $RootDir = (Get-ChildItem -Directory $SrcDir | Select-Object -First 1).FullName
@@ -52,8 +75,8 @@ if (-not $Downloaded) {
     $Sources = Get-ChildItem -Recurse -Filter *.java (Join-Path $RootDir "src\main\java") | ForEach-Object { $_.FullName }
     & javac --release 21 -encoding UTF-8 -d $ClassesDir $Sources
     & jar cfe (Join-Path $InstallDir "jasthon.jar") dev.jasthon.Main -C $ClassesDir .
-    Remove-Item $SrcZip -Force
-    Remove-Item $SrcDir -Recurse -Force
+    Remove-Item $SrcZip -Force -ErrorAction SilentlyContinue
+    Remove-Item $SrcDir -Recurse -Force -ErrorAction SilentlyContinue
 }
 
 # Update jasthon.bat to point directly at installed jasthon.jar

@@ -115,7 +115,11 @@ public final class AST {
 
     public record RunStmt(Expr duration, int line, int column) implements Stmt {}
 
-    public record UseStmt(String moduleName, boolean quoted, String keyword, int line, int column) implements Stmt {}
+    public record UseStmt(String moduleName, String alias, boolean quoted, String keyword, int line, int column) implements Stmt {
+        public UseStmt(String moduleName, boolean quoted, String keyword, int line, int column) {
+            this(moduleName, null, quoted, keyword, line, column);
+        }
+    }
 
     public record JImportStmt(String className, String alias, boolean isWildcard, int line, int column) implements Stmt {}
 

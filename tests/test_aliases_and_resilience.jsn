@@ -1,0 +1,74 @@
+# Test alias 'as' di use, import, from..import + uji ketahanan runtime
+
+define assert_eq(label, actual, expected)
+    unless actual is expected
+        throw "FAIL [${label}]: got '${actual}', expected '${expected}'"
+    end
+    print "PASS: ${label}"
+end
+
+# 1. Alias pada modul bawaan (use / import ... as ...)
+use math as m
+import str as s
+assert_eq("use math as m", m.sqrt(16), 4.0)
+assert_eq("import str as s", s.upper("halo"), "HALO")
+
+# 2. Alias pada class Java via use & import
+use java.util.HashMap as JMap
+import java.util.ArrayList as AList
+peta = new JMap()
+peta.put("ok", true)
+assert_eq("use Java class as alias", peta.get("ok"), true)
+
+daftar = new AList()
+daftar.add("satu")
+assert_eq("import Java class as alias", daftar.size(), 1)
+
+# 3. Alias ganda pada from ... import ... as ...
+from java.util import LinkedList as LList, HashSet as JSet
+ll = new LList()
+ll.add(99)
+assert_eq("from import alias 1", ll.get(0), 99)
+hs = new JSet()
+hs.add("x")
+hs.add("x")
+assert_eq("from import alias 2", hs.size(), 1)
+
+# 4. Ketahanan error: division by zero, modulo by zero, bounds, nil, Java array
+define must_catch(label, fn_block)
+    caught = false
+    try
+        fn_block()
+    catch err
+        caught = true
+    end
+    assert_eq("caught: ${label}", caught, true)
+end
+
+must_catch("division by zero", () => 10 / 0)
+must_catch("modulo by zero", () => 10 % 0)
+
+arr = [1, 2, 3]
+must_catch("list index out of bounds", () => arr[99])
+
+jarr = jarray("int", 10, 20)
+must_catch("java array set out of bounds", fn()
+    jarr[5] = 99
+end)
+
+kosong = nil
+must_catch("method on nil", () => kosong.foo())
+
+# 5. Ketahanan: Rekursi tak terbatas (StackOverflowError) tertangkap rapi!
+define rekursi_tak_batas(n)
+    return rekursi_tak_batas(n + 1)
+end
+must_catch("infinite recursion StackOverflowError", () => rekursi_tak_batas(0))
+
+# 6. Edge cases slice & repetition
+assert_eq("empty string slice", ""[0:5], "")
+assert_eq("empty list reverse", [][::-1], [])
+assert_eq("string repeat 0", "abc" * 0, "")
+assert_eq("list repeat negative", [1, 2] * -3, [])
+
+print "SEMUA TEST ALIAS & KETAHANAN RUNTIME LULUS 100%!"

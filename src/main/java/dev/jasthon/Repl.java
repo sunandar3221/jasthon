@@ -12,7 +12,7 @@ public final class Repl {
     public static void start() {
         Interpreter interpreter = new Interpreter();
         BufferedReader reader = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
-        System.out.println("Jasthon v1.2.0 — JVM-based FasthonJIT with Java Interop");
+        System.out.println("Jasthon v1.2.2 — JVM-based FasthonJIT with Java Interop");
         System.out.println("JVM: " + System.getProperty("java.version") + " (" + System.getProperty("java.vm.name") + ")");
         System.out.println("Ketik 'exit' untuk keluar, ':to-fsn', ':to-jsn', ':to-java', atau ':from-java <kode>'.");
 
@@ -71,10 +71,13 @@ public final class Repl {
                 if (result != null && !trimmed.startsWith("print")) {
                     System.out.println("=> " + JasthonValue.stringify(result));
                 }
+            } catch (StackOverflowError e) {
+                System.err.println("RuntimeError: Rekursi terlalu dalam (StackOverflowError). Pastikan ada kondisi berhenti.");
+                buffer.setLength(0);
             } catch (JasthonException je) {
                 System.err.println("RuntimeError: " + je.getMessage());
             } catch (Exception e) {
-                System.err.println("Error: " + e.getMessage());
+                System.err.println("Error: " + (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName()));
                 buffer.setLength(0);
             }
         }

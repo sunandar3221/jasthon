@@ -44,12 +44,14 @@ if ! command -v java >/dev/null 2>&1; then
     exit 1
 fi
 
-ARCHIVE="jasthon-${PLATFORM}.tar.gz"
 if [ "$VERSION" = "latest" ]; then
-    URL="https://github.com/${REPO}/releases/latest/download/${ARCHIVE}"
+    BASE_URL="https://github.com/${REPO}/releases/latest/download"
 else
-    URL="https://github.com/${REPO}/releases/download/${VERSION}/${ARCHIVE}"
+    BASE_URL="https://github.com/${REPO}/releases/download/${VERSION}"
 fi
+ARCHIVE="jasthon-${PLATFORM}.tar.gz"
+ARCHIVE_URL="${BASE_URL}/${ARCHIVE}"
+JAR_URL="${BASE_URL}/jasthon.jar"
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
@@ -71,7 +73,7 @@ build_from_source() {
     if [ "$VERSION" != "latest" ]; then
         SRC_URL="https://github.com/${REPO}/archive/refs/tags/${VERSION}.tar.gz"
     fi
-    curl -fSL "$SRC_URL" -o "$TMP/src.tar.gz"
+    curl -fSL -A "JasthonInstaller/1.2" --retry 3 --retry-delay 1 "$SRC_URL" -o "$TMP/src.tar.gz"
     mkdir -p "$TMP/src"
     tar -xzf "$TMP/src.tar.gz" -C "$TMP/src" --strip-components=1
     bash "$TMP/src/build.sh"
@@ -84,12 +86,26 @@ if [ "$PLATFORM" = "macos" ]; then
     echo "macOS terdeteksi: membangun Jasthon secara otomatis dari source..."
     build_from_source
 else
-    echo "Mengunduh ${URL} ..."
-    if curl -fSL "$URL" -o "$TMP/$ARCHIVE" 2>/dev/null; then
-        tar -xzf "$TMP/$ARCHIVE" -C "$TMP"
-        cp "$TMP/jasthon.jar" "$INSTALL_LIB/jasthon.jar"
-    else
-        echo "Release asset belum tersedia (mungkin masih proses build di GitHub Actions)."
+    INSTALLED=0
+    echo "Mengunduh ${ARCHIVE_URL} ..."
+    if curl -fSL -A "JasthonInstaller/1.2" --retry 3 --retry-delay 1 "$ARCHIVE_URL" -o "$TMP/$ARCHIVE"; then
+        mkdir -p "$TMP/pkg"
+        if tar -xzf "$TMP/$ARCHIVE" -C "$TMP/pkg" && [ -s "$TMP/pkg/jasthon.jar" ]; then
+            cp "$TMP/pkg/jasthon.jar" "$INSTALL_LIB/jasthon.jar"
+            INSTALLED=1
+        fi
+    fi
+
+    if [ "$INSTALLED" -eq 0 ]; then
+        echo "Mencoba unduh langsung jasthon.jar dari ${JAR_URL} ..."
+        if curl -fSL -A "JasthonInstaller/1.2" --retry 3 --retry-delay 1 "$JAR_URL" -o "$TMP/jasthon.jar" && [ -s "$TMP/jasthon.jar" ]; then
+            cp "$TMP/jasthon.jar" "$INSTALL_LIB/jasthon.jar"
+            INSTALLED=1
+        fi
+    fi
+
+    if [ "$INSTALLED" -eq 0 ]; then
+        echo "Gagal mengunduh aset release. Beralih ke build dari source..."
         build_from_source
     fi
 fi

@@ -35,6 +35,9 @@ $JASTHON "$ROOT/tests/test_java_interop.jsn"
 echo "=== 6. Popular Java Standard Libraries ==="
 $JASTHON "$ROOT/tests/test_popular_java_libs.jsn"
 
+echo "=== 6b. Aliases (use/import/from..import as) & Resilience ==="
+$JASTHON "$ROOT/tests/test_aliases_and_resilience.jsn"
+
 echo "=== 7. Examples ==="
 $JASTHON "$ROOT/examples/hello.jsn"
 $JASTHON "$ROOT/examples/java_interop.jsn"

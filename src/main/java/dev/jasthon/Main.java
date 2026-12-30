@@ -9,7 +9,7 @@ import java.nio.file.Path;
 import java.util.*;
 
 public final class Main {
-    private static final String VERSION = "1.2.0";
+    private static final String VERSION = "1.2.2";
 
     private Main() {}
 
@@ -220,6 +220,9 @@ public final class Main {
 
         try {
             interpreter.run(program);
+        } catch (StackOverflowError e) {
+            System.err.println("RuntimeError: Rekursi terlalu dalam (StackOverflowError). Pastikan fungsi rekursif memiliki kondisi berhenti.");
+            System.exit(1);
         } catch (JasthonException je) {
             if (je.line > 0) {
                 System.err.println(Diagnostic.formatWithSource(filename, source, "RuntimeError",
@@ -229,7 +232,7 @@ public final class Main {
             }
             System.exit(1);
         } catch (Exception e) {
-            System.err.println("RuntimeError: " + e.getMessage());
+            System.err.println("RuntimeError: " + (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName()));
             System.exit(1);
         }
     }

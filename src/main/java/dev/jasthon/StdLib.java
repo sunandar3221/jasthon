@@ -159,6 +159,13 @@ public final class StdLib {
         return a.isEmpty() ? null : a.get(0);
     }
 
+    private static Object arg(List<Object> a, int idx, String fnName) {
+        if (idx >= a.size()) {
+            throw new JasthonException(fnName + " membutuhkan minimal " + (idx + 1) + " argumen.");
+        }
+        return a.get(idx);
+    }
+
     public static String readInput(String prompt) {
         if (prompt != null && !prompt.isEmpty()) {
             System.out.print(prompt);

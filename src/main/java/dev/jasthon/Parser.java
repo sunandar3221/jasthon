@@ -372,8 +372,17 @@ public final class Parser {
                 }
             }
         }
+        String alias = null;
+        if (match(TokenType.AS)) {
+            if (check(TokenType.IDENTIFIER)) {
+                alias = advance().lexeme;
+            } else {
+                reportError("Diharapkan nama alias setelah 'as'", peek(),
+                    "Contoh: use java.util.HashMap as JMap atau use math as m", null);
+            }
+        }
         if (check(TokenType.NEWLINE)) advance();
-        return new UseStmt(mod.toString(), quoted, tok.lexeme, tok.line, tok.column);
+        return new UseStmt(mod.toString(), alias, quoted, tok.lexeme, tok.line, tok.column);
     }
 
     private Stmt parseJImport() {

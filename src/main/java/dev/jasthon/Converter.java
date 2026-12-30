@@ -134,7 +134,11 @@ public final class Converter {
             line(r.duration() != null ? "run " + emitExpr(r.duration()) : "run");
         } else if (stmt instanceof UseStmt u) {
             String mod = u.quoted() ? "\"" + u.moduleName() + "\"" : u.moduleName();
-            line("use " + mod);
+            if (target == Target.JASTHON && u.alias() != null && !u.alias().isEmpty()) {
+                line("use " + mod + " as " + u.alias());
+            } else {
+                line("use " + mod);
+            }
         } else if (stmt instanceof JImportStmt ji) {
             if (target == Target.JASTHON) {
                 String asPart = ji.alias() != null ? " as " + ji.alias() : "";

@@ -203,6 +203,16 @@ public final class Interpreter {
                 } else {
                     throw je;
                 }
+            } catch (StackOverflowError soe) {
+                if (tr.catchBlock() != null) {
+                    Environment catchEnv = new Environment(env);
+                    if (tr.catchVar() != null) {
+                        catchEnv.define(tr.catchVar(), "Rekursi terlalu dalam (StackOverflowError)");
+                    }
+                    last = executeBlock(tr.catchBlock(), catchEnv);
+                } else {
+                    throw soe;
+                }
             } catch (RuntimeException re) {
                 if (re instanceof JasthonException.ReturnSignal
                         || re instanceof JasthonException.BreakSignal
@@ -266,10 +276,18 @@ public final class Interpreter {
 
     private Object execUse(UseStmt u, Environment env) {
         String mod = u.moduleName();
+        String alias = u.alias();
         if (mod == null || mod.isEmpty()) return null;
-        if (StdLib.loadModule(mod, env)) return null;
 
-        // Allow `use java.util.ArrayList` as convenient Java import
+        if (StdLib.loadModule(mod, env)) {
+            if (alias != null && !alias.isEmpty()) {
+                Object modObj = env.get(mod.equals("string") ? "str" : mod);
+                if (modObj != null) env.define(alias, modObj);
+            }
+            return null;
+        }
+
+        // Allow `use java.util.ArrayList [as Alias]` as convenient Java import
         if (mod.contains(".")) {
             if (mod.endsWith(".*")) {
                 env.registerJavaWildcard(mod.substring(0, mod.length() - 2));
@@ -277,9 +295,9 @@ public final class Interpreter {
             }
             Class<?> jcls = env.resolveJavaClass(mod);
             if (jcls != null) {
-                String simple = jcls.getSimpleName();
-                env.registerJavaImport(simple, jcls);
-                env.define(simple, new JasthonValue.JavaClassRef(jcls));
+                String bindName = (alias != null && !alias.isEmpty()) ? alias : jcls.getSimpleName();
+                env.registerJavaImport(bindName, jcls);
+                env.define(bindName, new JasthonValue.JavaClassRef(jcls));
                 return null;
             }
         }
@@ -299,7 +317,17 @@ public final class Interpreter {
                         if (parser.hasErrors()) {
                             throw new JasthonException("Error parsing modul '" + cand + "':\n" + String.join("\n", parser.getErrors()));
                         }
-                        executeBlock(prog, env);
+                        if (alias != null && !alias.isEmpty()) {
+                            Environment modEnv = new Environment(globals);
+                            executeBlock(prog, modEnv);
+                            Map<String, Object> exports = new LinkedHashMap<>();
+                            for (String k : modEnv.allNames()) {
+                                if (!globals.has(k)) exports.put(k, modEnv.get(k));
+                            }
+                            env.define(alias, exports);
+                        } else {
+                            executeBlock(prog, env);
+                        }
                         return null;
                     } catch (JasthonException je) {
                         throw je;
@@ -357,6 +385,7 @@ public final class Interpreter {
             int len = Array.getLength(target);
             int i = (int) JasthonValue.toLong(idx);
             if (i < 0) i = len + i;
+            if (i < 0 || i >= len) throw new JasthonException("Indeks array Java di luar batas: " + idx);
             Array.set(target, i, val);
             return;
         }
