@@ -54,35 +54,44 @@ fi
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
-echo "Mengunduh ${URL} ..."
-mkdir -p "$INSTALL_LIB" "$INSTALL_BIN"
-
-if curl -fSL "$URL" -o "$TMP/$ARCHIVE" 2>/dev/null; then
-    tar -xzf "$TMP/$ARCHIVE" -C "$TMP"
-    cp "$TMP/jasthon.jar" "$INSTALL_LIB/jasthon.jar"
-else
-    echo "Release asset belum tersedia (mungkin masih proses build di GitHub Actions)."
+build_from_source() {
     if ! command -v javac >/dev/null 2>&1 || ! command -v jar >/dev/null 2>&1; then
-        echo "ERROR: Gagal mengunduh release (404) dan 'javac'/'jar' tidak ditemukan untuk build dari source."
-        echo "Silakan tunggu beberapa menit hingga GitHub Release selesai di:"
-        echo "  https://github.com/${REPO}/releases"
-        echo "Atau pasang JDK 21 (bukan hanya JRE) agar installer bisa build otomatis."
+        echo "ERROR: 'javac'/'jar' tidak ditemukan untuk build dari source."
+        if [ "$PLATFORM" = "macos" ]; then
+            echo "Install JDK 21 di macOS: brew install openjdk@21"
+        elif [ "$IS_TERMUX" -eq 1 ]; then
+            echo "Install JDK 21 di Termux: pkg update && pkg install openjdk-21 -y"
+        else
+            echo "Install JDK 21 di Ubuntu/Debian: sudo apt update && sudo apt install openjdk-21-jdk -y"
+        fi
         exit 1
     fi
     echo "Membangun Jasthon langsung dari source code (${REPO}) ..."
-    SRC_REF="${VERSION}"
-    if [ "$SRC_REF" = "latest" ]; then
-        SRC_REF="main"
-    fi
     SRC_URL="https://github.com/${REPO}/archive/refs/heads/main.tar.gz"
-    if [ "$SRC_REF" != "main" ]; then
-        SRC_URL="https://github.com/${REPO}/archive/refs/tags/${SRC_REF}.tar.gz"
+    if [ "$VERSION" != "latest" ]; then
+        SRC_URL="https://github.com/${REPO}/archive/refs/tags/${VERSION}.tar.gz"
     fi
     curl -fSL "$SRC_URL" -o "$TMP/src.tar.gz"
     mkdir -p "$TMP/src"
     tar -xzf "$TMP/src.tar.gz" -C "$TMP/src" --strip-components=1
     bash "$TMP/src/build.sh"
     cp "$TMP/src/build/jasthon.jar" "$INSTALL_LIB/jasthon.jar"
+}
+
+mkdir -p "$INSTALL_LIB" "$INSTALL_BIN"
+
+if [ "$PLATFORM" = "macos" ]; then
+    echo "macOS terdeteksi: membangun Jasthon secara otomatis dari source..."
+    build_from_source
+else
+    echo "Mengunduh ${URL} ..."
+    if curl -fSL "$URL" -o "$TMP/$ARCHIVE" 2>/dev/null; then
+        tar -xzf "$TMP/$ARCHIVE" -C "$TMP"
+        cp "$TMP/jasthon.jar" "$INSTALL_LIB/jasthon.jar"
+    else
+        echo "Release asset belum tersedia (mungkin masih proses build di GitHub Actions)."
+        build_from_source
+    fi
 fi
 
 cat > "$INSTALL_BIN/jasthon" <<EOF

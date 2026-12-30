@@ -34,13 +34,13 @@ Jasthon membutuhkan **Java 21+** (`java`). Seluruh paket rilis otomatis dibangun
 
 ---
 
-### 2. macOS
+### 2. macOS *(Build Otomatis dari Source)*
 
-1. Pasang Java 21 (jika belum ada, menggunakan Homebrew):
+1. Pasang **JDK 21** (jika belum ada, menggunakan Homebrew):
    ```bash
    brew install openjdk@21
    ```
-2. Jalankan installer 1-baris:
+2. Jalankan installer 1-baris (otomatis mendeteksi macOS dan mem-build dari source):
    ```bash
    curl -fsSL https://raw.githubusercontent.com/sunandar3221/jasthon/main/install.sh | bash
    ```
@@ -48,7 +48,6 @@ Jasthon membutuhkan **Java 21+** (`java`). Seluruh paket rilis otomatis dibangun
    ```bash
    jasthon --version
    ```
-4. *Opsi manual*: Unduh **`jasthon-macos.tar.gz`** dari [GitHub Releases](https://github.com/sunandar3221/jasthon/releases/latest), ekstrak, lalu jalankan `./jasthon`.
 
 ---
 

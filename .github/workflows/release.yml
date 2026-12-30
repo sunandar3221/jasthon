@@ -19,8 +19,6 @@ jobs:
         include:
           - os: ubuntu-latest
             platform: linux
-          - os: macos-latest
-            platform: macos
           - os: windows-latest
             platform: windows-x64
 
@@ -34,7 +32,7 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Build jasthon.jar (Linux/macOS)
+      - name: Build jasthon.jar (Linux)
         if: runner.os != 'Windows'
         run: |
           chmod +x build.sh jasthon install.sh tests/run_tests.sh
@@ -55,32 +53,25 @@ jobs:
           java -jar build/jasthon.jar tests/test_java_interop.jsn
           java -jar build/jasthon.jar tests/test_popular_java_libs.jsn
 
-      - name: Package Linux artifact
+      - name: Package Linux & Android Termux artifacts
         if: matrix.platform == 'linux'
         run: |
           mkdir -p dist/linux dist/android-termux
-          cp build/jasthon.jar jasthon install.sh LICENSE README.md dist/linux/
+          cp build/jasthon.jar jasthon install.sh LICENSE README.md DOKUMENTASI.md dist/linux/
           tar -czf jasthon-linux.tar.gz -C dist/linux .
 
           # Android Termux package (runs natively on OpenJDK 21 in Termux)
-          cp build/jasthon.jar jasthon install.sh LICENSE README.md dist/android-termux/
+          cp build/jasthon.jar jasthon install.sh LICENSE README.md DOKUMENTASI.md dist/android-termux/
           tar -czf jasthon-android-termux.tar.gz -C dist/android-termux .
 
           cp build/jasthon.jar jasthon.jar
-
-      - name: Package macOS artifact
-        if: matrix.platform == 'macos'
-        run: |
-          mkdir -p dist/macos
-          cp build/jasthon.jar jasthon install.sh LICENSE README.md dist/macos/
-          tar -czf jasthon-macos.tar.gz -C dist/macos .
 
       - name: Package Windows artifact
         if: matrix.platform == 'windows-x64'
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist/windows-x64 | Out-Null
-          Copy-Item build/jasthon.jar, jasthon.bat, install.ps1, LICENSE, README.md dist/windows-x64/
+          Copy-Item build/jasthon.jar, jasthon.bat, install.ps1, LICENSE, README.md, DOKUMENTASI.md dist/windows-x64/
           Compress-Archive -Path dist/windows-x64/* -DestinationPath jasthon-windows-x64.zip -Force
 
       - name: Upload artifacts
@@ -90,7 +81,6 @@ jobs:
           path: |
             jasthon-linux.tar.gz
             jasthon-android-termux.tar.gz
-            jasthon-macos.tar.gz
             jasthon-windows-x64.zip
             jasthon.jar
           if-no-files-found: ignore
@@ -114,6 +104,5 @@ jobs:
           files: |
             release-assets/jasthon.jar
             release-assets/jasthon-linux.tar.gz
-            release-assets/jasthon-macos.tar.gz
             release-assets/jasthon-windows-x64.zip
             release-assets/jasthon-android-termux.tar.gz
