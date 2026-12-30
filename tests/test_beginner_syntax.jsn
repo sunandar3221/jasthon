@@ -1,0 +1,74 @@
+# Contoh & Test sintaks baru Jasthon yang ramah pemula!
+
+define assert_eq(label, actual, expected)
+    unless actual is expected
+        throw "FAIL [${label}]: got '${actual}', expected '${expected}'"
+    end
+    print "PASS: ${label}"
+end
+
+# 1. 'is' dan 'is not'
+nama = "Budi"
+assert_eq("is equal", nama is "Budi", true)
+assert_eq("is not equal", nama is not "Siti", true)
+
+# 2. 'unless' dan 'otherwise'
+hujan = false
+hasil_cuaca = ""
+unless hujan
+    hasil_cuaca = "jalan-jalan"
+otherwise
+    hasil_cuaca = "di rumah"
+end
+assert_eq("unless branch", hasil_cuaca, "jalan-jalan")
+
+# 3. 'repeat N times ... end'
+hitungan = 0
+repeat 4 times
+    hitungan += 1
+end
+assert_eq("repeat N times", hitungan, 4)
+
+# 4. 'each item in list ... end'
+total = 0
+each angka in [10, 20, 30]
+    total += angka
+end
+assert_eq("each in list", total, 60)
+
+# 5. 'each i in 1..5 ... end'
+r_total = 0
+each i in 1..5
+    r_total += i
+end
+assert_eq("each in range", r_total, 15)
+
+# 6. 'when ... case ... otherwise ... end'
+hari = "Sabtu"
+tipe = ""
+when hari
+    case "Sabtu", "Minggu"
+        tipe = "akhir pekan"
+    otherwise
+        tipe = "hari kerja"
+end
+assert_eq("when/case/otherwise", tipe, "akhir pekan")
+
+# 7. 'from ... import ...' (gaya Python untuk library Java!)
+from java.util import ArrayList, HashMap as JMap
+
+daftar = new ArrayList()
+daftar.add("Apel")
+daftar.add("Mangga")
+assert_eq("from import ArrayList", daftar.size(), 2)
+
+peta = new JMap()
+peta.put("kota", "Jakarta")
+assert_eq("from import alias HashMap", peta.get("kota"), "Jakarta")
+
+# 8. String interpolation WAJIB ${} (dan \$ untuk simbol dolar literal)
+harga = 50
+pesan = "Harga produk: \$${harga}"
+assert_eq("escaped dollar + interpolation", pesan, "Harga produk: $50")
+
+print "SEMUA TEST SINTAKS RAMAH PEMULA LULUS!"

@@ -39,8 +39,11 @@ public final class Lexer {
         KEYWORDS.put("let", TokenType.VAR);
         KEYWORDS.put("fn", TokenType.FN);
         KEYWORDS.put("def", TokenType.FN);
+        KEYWORDS.put("define", TokenType.FN);
         KEYWORDS.put("func", TokenType.FN);
         KEYWORDS.put("function", TokenType.FN);
+        KEYWORDS.put("otherwise", TokenType.ELSE);
+        KEYWORDS.put("when", TokenType.MATCH);
         KEYWORDS.put("return", TokenType.RETURN);
 
         // Modules & Fasthon commands
@@ -61,7 +64,12 @@ public final class Lexer {
         // Jasthon extensions
         KEYWORDS.put("jimport", TokenType.JIMPORT);
         KEYWORDS.put("jnew", TokenType.JNEW);
+        KEYWORDS.put("from", TokenType.FROM);
         KEYWORDS.put("as", TokenType.AS);
+        KEYWORDS.put("each", TokenType.EACH);
+        KEYWORDS.put("times", TokenType.TIMES);
+        KEYWORDS.put("unless", TokenType.UNLESS);
+        KEYWORDS.put("is", TokenType.IS);
         KEYWORDS.put("try", TokenType.TRY);
         KEYWORDS.put("catch", TokenType.CATCH);
         KEYWORDS.put("finally", TokenType.FINALLY);
@@ -250,8 +258,30 @@ public final class Lexer {
                 continue;
             }
 
-            if (c == '$' && !isAtEnd() && (isIdentStart(peek()))) {
-                tokens.add(readIdentifier(true));
+            if (c == '$') {
+                int errLine = line;
+                int errCol = column - 1;
+                StringBuilder badName = new StringBuilder();
+                while (!isAtEnd() && isIdentPart(peek())) {
+                    badName.append(advance());
+                }
+                if (!badName.isEmpty()) {
+                    errors.add(Diagnostic.format(
+                        "SyntaxError",
+                        "Sintaks lama '$" + badName + "' tidak diperbolehkan di Jasthon.",
+                        errLine, errCol, badName.length() + 1,
+                        "Gunakan '" + badName + "' langsung di luar string, atau '\"${" + badName + "}\"' di dalam string.",
+                        "Di Jasthon, interpolasi variabel wajib memakai kurung kurawal ${...}."
+                    ));
+                } else {
+                    errors.add(Diagnostic.format(
+                        "SyntaxError",
+                        "Karakter '$' tidak terduga di luar string.",
+                        errLine, errCol, 1,
+                        null,
+                        "Gunakan '${variabel}' di dalam string untuk menampilkan nilai variabel."
+                    ));
+                }
                 continue;
             }
 
@@ -387,7 +417,7 @@ public final class Lexer {
     }
 
     private boolean isIdentPart(char c) {
-        return isIdentStart(c) || (c >= '0' && c <= '9') || c == '$';
+        return isIdentStart(c) || (c >= '0' && c <= '9');
     }
 
     private Token readString(char quoteChar, boolean isMultiline) {

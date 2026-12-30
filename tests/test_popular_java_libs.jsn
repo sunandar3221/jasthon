@@ -1,0 +1,97 @@
+# Test memanggil library standar Java yang populer dari Jasthon!
+
+from java.util import ArrayList, HashSet, HashMap, Collections, Arrays, UUID, Random
+from java.math import BigDecimal, BigInteger, RoundingMode
+from java.time import LocalDate, LocalDateTime, Duration
+from java.time.format import DateTimeFormatter
+from java.util.regex import Pattern
+from java.util import Base64
+from java.security import MessageDigest
+from java.nio.file import Files, Path
+from java.net import URI
+
+define assert_eq(label, actual, expected)
+    unless actual is expected
+        throw "FAIL [${label}]: got '${actual}', expected '${expected}'"
+    end
+    print "PASS: ${label}"
+end
+
+# 1. Collections: ArrayList, HashSet, HashMap, Collections.sort/reverse
+angka = new ArrayList()
+angka.add(30)
+angka.add(10)
+angka.add(20)
+Collections.sort(angka)
+assert_eq("Collections.sort[0]", angka.get(0), 10)
+Collections.reverse(angka)
+assert_eq("Collections.reverse[0]", angka.get(0), 30)
+
+unik = new HashSet()
+unik.add("apel")
+unik.add("apel")
+unik.add("jeruk")
+assert_eq("HashSet deduplication", unik.size(), 2)
+
+# 2. BigDecimal (akurasi finansial tanpa floating-point drift!)
+a = new BigDecimal("0.1")
+b = new BigDecimal("0.2")
+c = a.add(b)
+assert_eq("BigDecimal 0.1 + 0.2", c.toString(), "0.3")
+
+# 3. BigInteger (angka raksasa 2^100)
+big = new BigInteger("2").pow(100)
+assert_eq("BigInteger 2^100", big.toString(), "1267650600228229401496703205376")
+
+# 4. java.time (LocalDate, DateTimeFormatter, Duration)
+tgl = LocalDate.of(2026, 12, 30)
+fmt = DateTimeFormatter.ofPattern("dd/MM/yyyy")
+assert_eq("LocalDate format", tgl.format(fmt), "30/12/2026")
+assert_eq("LocalDate plusDays", tgl.plusDays(2).toString(), "2027-01-01")
+dur = Duration.ofMinutes(2)
+assert_eq("Duration toSeconds", dur.toSeconds(), 120)
+
+# 5. java.util.Base64 (encode & decode)
+teks = "Halo Jasthon JVM!"
+enc = Base64.getEncoder().encodeToString(teks.getBytes("UTF-8"))
+dec = new String(Base64.getDecoder().decode(enc), "UTF-8")
+assert_eq("Base64 roundtrip", dec, teks)
+
+# 6. java.security.MessageDigest (SHA-256)
+md = MessageDigest.getInstance("SHA-256")
+digest = md.digest("jasthon".getBytes("UTF-8"))
+assert_eq("SHA-256 byte length", digest.length, 32)
+
+# 7. java.util.regex.Pattern & Matcher
+pat = Pattern.compile("[a-z]+@[a-z]+\\.[a-z]+")
+m = pat.matcher("Email: halo@jasthon.dev aktif")
+assert_eq("Regex email find", m.find(), true)
+assert_eq("Regex email match", m.group(), "halo@jasthon.dev")
+
+# 8. java.net.URI
+uri = new URI("https://github.com/sunandar3221/jasthon")
+assert_eq("URI host", uri.getHost(), "github.com")
+assert_eq("URI path", uri.getPath(), "/sunandar3221/jasthon")
+
+# 9. java.nio.file.Files (buat temp file, tulis, baca, hapus)
+tmp = Files.createTempFile("jasthon_test_", ".txt")
+Files.writeString(tmp, "Uji File JVM Sukses")
+assert_eq("NIO Files read", Files.readString(tmp), "Uji File JVM Sukses")
+Files.deleteIfExists(tmp)
+
+# 10. java.util.UUID & java.util.Random
+id = UUID.randomUUID().toString()
+assert_eq("UUID length", len(id), 36)
+rnd = new Random(42)
+assert_eq("Seeded Random", rnd.nextInt(100), 30)
+
+# 11. Catch Java exception cleanly
+caught_arith = false
+try
+    x = new BigDecimal("10").divide(new BigDecimal("0"))
+catch err
+    caught_arith = true
+end
+assert_eq("Catch BigDecimal ArithmeticException", caught_arith, true)
+
+print "SEMUA TEST LIBRARY JAVA POPULER LULUS 100%!"

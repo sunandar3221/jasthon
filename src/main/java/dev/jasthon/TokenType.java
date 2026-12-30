@@ -48,7 +48,12 @@ public enum TokenType {
     // New Jasthon keywords
     JIMPORT,
     JNEW,
+    FROM,
     AS,
+    EACH,
+    TIMES,
+    UNLESS,
+    IS,
     TRY,
     CATCH,
     FINALLY,

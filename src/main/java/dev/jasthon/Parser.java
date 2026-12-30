@@ -194,10 +194,13 @@ public final class Parser {
             case SET -> parseSet();
             case USE -> parseUse();
             case JIMPORT -> parseJImport();
+            case FROM -> parseFromImport();
             case IF -> parseIf(false);
+            case UNLESS -> parseUnless();
             case LOOP -> parseLoop();
             case WHILE -> parseWhile();
             case FOR -> parseFor();
+            case EACH -> parseEach();
             case REPEAT -> parseRepeat();
             case MATCH -> parseMatch();
             case TRY -> parseTry();
@@ -541,14 +544,133 @@ public final class Parser {
         return null;
     }
 
+    private Stmt parseFromImport() {
+        Token tok = advance(); // consume 'from'
+        StringBuilder pkg = new StringBuilder();
+        if (check(TokenType.STRING)) {
+            pkg.append(advance().lexeme);
+        } else if (check(TokenType.IDENTIFIER)) {
+            pkg.append(advance().lexeme);
+            while (match(TokenType.DOT)) {
+                if (check(TokenType.IDENTIFIER)) {
+                    pkg.append(".").append(advance().lexeme);
+                } else break;
+            }
+        } else {
+            reportError("Diharapkan nama paket Java setelah 'from'", peek(),
+                "Contoh: from java.util import ArrayList", null);
+            return null;
+        }
+
+        if (!match(TokenType.USE)) { // 'import' maps to TokenType.USE
+            reportError("Diharapkan 'import' setelah 'from " + pkg + "'", peek(),
+                "Contoh: from java.util import ArrayList, HashMap as JMap", null);
+            return null;
+        }
+
+        List<Stmt> imports = new ArrayList<>();
+        if (match(TokenType.STAR)) {
+            imports.add(new JImportStmt(pkg + ".*", null, true, tok.line, tok.column));
+        } else {
+            do {
+                if (!check(TokenType.IDENTIFIER)) {
+                    reportError("Diharapkan nama class setelah 'import'", peek(), null, null);
+                    break;
+                }
+                String clsSimple = advance().lexeme;
+                String alias = null;
+                if (match(TokenType.AS)) {
+                    if (check(TokenType.IDENTIFIER)) alias = advance().lexeme;
+                    else reportError("Diharapkan alias setelah 'as'", peek(), null, null);
+                }
+                String fullCls = pkg + "." + clsSimple;
+                imports.add(new JImportStmt(fullCls, alias, false, tok.line, tok.column));
+            } while (match(TokenType.COMMA));
+        }
+        if (check(TokenType.NEWLINE)) advance();
+        if (imports.size() == 1) return imports.get(0);
+        return new BlockStmt(imports, tok.line, tok.column);
+    }
+
+    private Stmt parseUnless() {
+        Token tok = advance();
+        Expr cond = parseExpression();
+        if (cond == null) {
+            reportError("Diharapkan kondisi setelah 'unless'", peek(), null, null);
+        }
+        match(TokenType.THEN);
+        if (check(TokenType.NEWLINE)) advance();
+        BlockStmt body = parseBlock(STOP_IF);
+        skipNewlines();
+        BlockStmt elseBranch = null;
+        if (match(TokenType.ELSE)) {
+            if (check(TokenType.NEWLINE)) advance();
+            elseBranch = parseBlock(STOP_END);
+        }
+        skipNewlines();
+        if (!match(TokenType.END)) {
+            reportError("Diharapkan 'end' untuk menutup blok 'unless'", peek(),
+                "Tambahkan 'end' di akhir blok 'unless'.", null);
+        }
+        Expr negated = new UnaryExpr(TokenType.NOT, cond, tok.line, tok.column);
+        return new IfStmt(negated, body, elseBranch, tok.line, tok.column);
+    }
+
+    private Stmt parseEach() {
+        Token tok = advance();
+        if (!check(TokenType.IDENTIFIER)) {
+            reportError("Diharapkan nama variabel setelah 'each'", peek(),
+                "Contoh: each buah in daftar_buah ... end", null);
+            return null;
+        }
+        String varName = advance().lexeme;
+        if (!match(TokenType.IN)) {
+            reportError("Diharapkan 'in' setelah 'each " + varName + "'", peek(),
+                "Contoh: each " + varName + " in koleksi ... end", null);
+            return null;
+        }
+        Expr iter = parseExpression();
+        match(TokenType.DO);
+        if (check(TokenType.NEWLINE)) advance();
+        BlockStmt body = parseBlock(STOP_END);
+        skipNewlines();
+        if (!match(TokenType.END)) {
+            reportError("Diharapkan 'end' untuk menutup blok 'each'", peek(),
+                "Tambahkan 'end' di akhir blok 'each'.", null);
+        }
+        if (iter instanceof RangeExpr r) {
+            return new ForStmt(varName, r.start(), r.end(),
+                new LiteralExpr(1L, "1", tok.line, tok.column), r.inclusive(), body, tok.line, tok.column);
+        }
+        return new ForInStmt(varName, iter, body, tok.line, tok.column);
+    }
+
     private Stmt parseRepeat() {
         Token tok = advance();
+        // Check readable form: repeat <expr> times [do] ... end
+        if (!check(TokenType.NEWLINE) && !check(TokenType.END) && !isAtEnd()) {
+            int save = cursor;
+            Expr maybeCount = parseExpression();
+            if (match(TokenType.TIMES)) {
+                match(TokenType.DO);
+                if (check(TokenType.NEWLINE)) advance();
+                BlockStmt body = parseBlock(STOP_END);
+                skipNewlines();
+                if (!match(TokenType.END)) {
+                    reportError("Diharapkan 'end' untuk menutup blok 'repeat ... times'", peek(),
+                        "Tambahkan 'end' di akhir blok 'repeat ... times'.", null);
+                }
+                return new LoopStmt(maybeCount, body, tok.line, tok.column);
+            }
+            // Otherwise restore and parse classic FasthonJIT: repeat ... until <cond>
+            cursor = save;
+        }
         if (check(TokenType.NEWLINE)) advance();
         BlockStmt body = parseBlock(STOP_UNTIL);
         skipNewlines();
         if (!match(TokenType.UNTIL)) {
             reportError("Diharapkan 'until' untuk menutup blok 'repeat'", peek(),
-                "Tambahkan 'until <kondisi>' di akhir blok 'repeat'.", null);
+                "Gunakan 'repeat 3 times ... end' atau 'repeat ... until <kondisi>'.", null);
             return null;
         }
         Expr cond = parseExpression();
@@ -845,10 +967,19 @@ public final class Parser {
 
     private Expr parseEquality() {
         Expr left = parseComparison();
-        while (check(TokenType.EQUAL_EQUAL) || check(TokenType.BANG_EQUAL)) {
-            Token op = advance();
-            Expr right = parseComparison();
-            left = new BinaryExpr(left, op.type, right, op.line, op.column);
+        while (true) {
+            if (check(TokenType.EQUAL_EQUAL) || check(TokenType.BANG_EQUAL)) {
+                Token op = advance();
+                Expr right = parseComparison();
+                left = new BinaryExpr(left, op.type, right, op.line, op.column);
+            } else if (check(TokenType.IS)) {
+                Token op = advance();
+                TokenType eqType = match(TokenType.NOT) ? TokenType.BANG_EQUAL : TokenType.EQUAL_EQUAL;
+                Expr right = parseComparison();
+                left = new BinaryExpr(left, eqType, right, op.line, op.column);
+            } else {
+                break;
+            }
         }
         return left;
     }
@@ -1379,17 +1510,19 @@ public final class Parser {
                 parts.add(new InterpPart(true, exprSrc, subExpr));
                 i = j;
             } else if (c == '$' && i + 1 < s.length() && isIdentStart(s.charAt(i + 1))) {
-                if (!buf.isEmpty()) {
-                    parts.add(new InterpPart(false, buf.toString(), null));
-                    buf.setLength(0);
-                }
                 int start = i + 1;
                 int j = start;
                 while (j < s.length() && (isIdentStart(s.charAt(j)) || Character.isDigit(s.charAt(j)))) {
                     j++;
                 }
                 String varName = s.substring(start, j);
-                parts.add(new InterpPart(true, varName, new VarExpr(varName, t.line, t.column)));
+                reportError(
+                    "Sintaks lama '$" + varName + "' tidak diperbolehkan di dalam string. Wajib pakai '${" + varName + "}'.",
+                    t,
+                    "Ubah '$" + varName + "' menjadi '${" + varName + "}'",
+                    "Jika ingin menulis simbol dolar biasa, gunakan '\\$" + varName + "'."
+                );
+                buf.append('$').append(varName);
                 i = j;
             } else {
                 buf.append(c);

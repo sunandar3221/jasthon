@@ -1,0 +1,119 @@
+name: Build & Release Jasthon
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-test:
+    name: Build & Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux
+          - os: macos-latest
+            platform: macos
+          - os: windows-latest
+            platform: windows-x64
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Build jasthon.jar (Linux/macOS)
+        if: runner.os != 'Windows'
+        run: |
+          chmod +x build.sh jasthon install.sh tests/run_tests.sh
+          ./build.sh
+          bash tests/run_tests.sh
+
+      - name: Build jasthon.jar & test (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path build/classes | Out-Null
+          $sources = Get-ChildItem -Recurse -Filter *.java src/main/java | ForEach-Object { $_.FullName }
+          javac --release 21 -encoding UTF-8 -d build/classes $sources
+          jar cfe build/jasthon.jar dev.jasthon.Main -C build/classes .
+          java -jar build/jasthon.jar --version
+          java -jar build/jasthon.jar tests/test_jasthon_features.jsn
+          java -jar build/jasthon.jar tests/test_beginner_syntax.jsn
+          java -jar build/jasthon.jar tests/test_java_interop.jsn
+          java -jar build/jasthon.jar tests/test_popular_java_libs.jsn
+
+      - name: Package Linux artifact
+        if: matrix.platform == 'linux'
+        run: |
+          mkdir -p dist/linux dist/android-termux
+          cp build/jasthon.jar jasthon install.sh LICENSE README.md dist/linux/
+          tar -czf jasthon-linux.tar.gz -C dist/linux .
+
+          # Android Termux package (runs natively on OpenJDK 21 in Termux)
+          cp build/jasthon.jar jasthon install.sh LICENSE README.md dist/android-termux/
+          tar -czf jasthon-android-termux.tar.gz -C dist/android-termux .
+
+          cp build/jasthon.jar jasthon.jar
+
+      - name: Package macOS artifact
+        if: matrix.platform == 'macos'
+        run: |
+          mkdir -p dist/macos
+          cp build/jasthon.jar jasthon install.sh LICENSE README.md dist/macos/
+          tar -czf jasthon-macos.tar.gz -C dist/macos .
+
+      - name: Package Windows artifact
+        if: matrix.platform == 'windows-x64'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/windows-x64 | Out-Null
+          Copy-Item build/jasthon.jar, jasthon.bat, install.ps1, LICENSE, README.md dist/windows-x64/
+          Compress-Archive -Path dist/windows-x64/* -DestinationPath jasthon-windows-x64.zip -Force
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: jasthon-${{ matrix.platform }}
+          path: |
+            jasthon-linux.tar.gz
+            jasthon-android-termux.tar.gz
+            jasthon-macos.tar.gz
+            jasthon-windows-x64.zip
+            jasthon.jar
+          if-no-files-found: ignore
+
+  release:
+    name: Publish GitHub Release
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - name: Download all built artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            release-assets/jasthon.jar
+            release-assets/jasthon-linux.tar.gz
+            release-assets/jasthon-macos.tar.gz
+            release-assets/jasthon-windows-x64.zip
+            release-assets/jasthon-android-termux.tar.gz
